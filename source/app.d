@@ -16,8 +16,8 @@ extern(C) int UIAppMain(string[] args)
 {
     programVersion = Version.fromString(import("version.txt"));
     Settings.loadOrSetDefault();
-        
-    embeddedResourceList.addResources(embedResourcesFromList!("resources.list")());
+
+    registerResources();
     Platform.instance.uiTheme = Settings.instance.selectedTheme;
     Platform.instance.uiLanguage = Settings.instance.selectedLocale;
 
@@ -36,6 +36,14 @@ extern(C) int UIAppMain(string[] args)
 
     window.show();
     return Platform.instance.enterMessageLoop();
+}
+
+/// Regoister runtime and compiletime resources
+private void registerResources()
+{
+    embeddedResourceList.addResources(embedResourcesFromList!("resources.list")());
+    enum runtimeResourcesDir = "./Resources/";
+    Platform.instance.resourceDirs = [runtimeResourcesDir];
 }
 
 // I don't like the idea of actions but i have to use them🫩
