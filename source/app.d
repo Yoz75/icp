@@ -181,7 +181,11 @@ private final class MainFrame : AppFrame
         
         dialog.dialogResult = (Dialog unused, const Action action)
         {
-            currentOpenFilePath = action.stringParam == "" ? currentOpenFilePath : action.stringParam;
+            currentOpenFilePath = action.stringParam.length > 0 ? currentOpenFilePath : action.stringParam;
+            if(currentOpenFilePath.length <= 0) 
+            {
+                return;
+            }
 
             auto imageBuffer = icp.openImage(currentOpenFilePath);
             if(!imageBuffer.hasValue)
@@ -203,7 +207,7 @@ private final class MainFrame : AppFrame
 
     private void saveFile(FileType type)
     {        
-        if(currentSaveFilePath is null || currentSaveFilePath == "")
+        if(currentSaveFilePath.length <= 0)
         {
             saveAsFile(type);
         }
@@ -234,7 +238,7 @@ private final class MainFrame : AppFrame
 
         dialog.dialogResult = (Dialog unused, const Action action)
         {
-            if(action.stringParam is null || action.stringParam == "")
+            if(action.stringParam.length <= 0)
             {
                 return;
             }
