@@ -1,3 +1,4 @@
+
 import settings;
 import vm;
 import view;
@@ -9,16 +10,28 @@ import std: getcwd, chainPath, array, to, dirName;
 import dlangui;
 import dlangui.dialogs.filedlg : FileDialog, FileFilterEntry, FileDialogFlag;
 import dlangui.dialogs.dialog : Dialog;
+import dlangui.dialogs.settingsdialog;
 
 mixin APP_ENTRY_POINT;
 
 extern(C) int UIAppMain(string[] args)
 {
     programVersion = Version.fromString(import("version.txt"));
-    Settings.loadOrSetDefault();
+
+    globalAppLogger = new Logger();
+    globalAppLogger.addLoggee(new FileLoggee(chainPath(getcwd(), "Logs").array));
 
     registerResources();
-    Platform.instance.uiTheme = Settings.instance.selectedTheme;
+    Settings.loadOrSetDefault();
+    if(!existsTheme(Settings.instance.selectedTheme))
+    {
+        loadDefaultTheme();
+    }
+    else
+    {
+        loadThemeByName(Settings.instance.selectedTheme);
+    }
+
     Platform.instance.uiLanguage = Settings.instance.selectedLocale;
 
     immutable width = 800;
@@ -28,22 +41,19 @@ extern(C) int UIAppMain(string[] args)
     window.windowIcon = drawableCache.getImage("icon2");
 
     auto frame = new MainFrame();
-    window.mainWidget = frame;
-
-    globalAppLogger = new Logger();
     globalAppLogger.addLoggee(new StatusLineLoggee(frame.statusLine));
-    globalAppLogger.addLoggee(new FileLoggee(chainPath(getcwd(), "Logs").array));
+    globalAppLogger.log("Status line loggee added. See previous logs in Logs directory");
+    window.mainWidget = frame;
 
     window.show();
     return Platform.instance.enterMessageLoop();
 }
 
-/// Regoister runtime and compiletime resources
+/// Register runtime and compiletime resources
 private void registerResources()
 {
     embeddedResourceList.addResources(embedResourcesFromList!("resources.list")());
-    enum runtimeResourcesDir = "./Resources/";
-    Platform.instance.resourceDirs = [runtimeResourcesDir];
+    Platform.instance.resourceDirs = [getThemesDirectory()];
 }
 
 // I don't like the idea of actions but i have to use them🫩
