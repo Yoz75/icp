@@ -2,6 +2,7 @@ module icp.dithering.randomditherer;
 
 import icp.dithering.pditherer;
 import cereslib.math;
+import cereslib.conv;
 import cereslib.algorythm;
 import cereslib.properties;
 import std.meta : AliasSeq;
@@ -39,44 +40,27 @@ public final class RandomDitherer(TPalette) : ProjectedDitherer!TPalette if(is(T
     /// Returns: quantized and dithered image
     protected override Image dither(const Image sourceImage, TPalette palette, Color[] colors, float[] positions)
     {
-        /// map of  indexes of color in `colors` array
-        ulong[] color2colorsIndex = new ulong[2 ^^ 24];
-
-        /// value of color that is NOT in `colors`
-        enum wrongIndex = uint.max;
-        color2colorsIndex[] = wrongIndex;
-
         Image result = new Image(sourceImage.resolution);
-
-        /*
         
-            See BayerDitherer
-        
-        */
-
-        // cuz they are sorted like positions
-        immutable leastColor = colors[0];
-        immutable greatestColor = colors[$ - 1];
-        
+        immutable float offset = palette.get.findMeanDistance!(Color, (left, right) => euclidDistance(left, right))() * spreading_;
         foreach(y; iota(0, result.resolution[1]).parallel())
         foreach(x; iota(0, result.resolution[0]).parallel())
         {
             immutable sourceColor = sourceImage[x, y];
-            immutable sourcePosition = projectColor1D(sourceColor, leastColor, greatestColor);
+            immutable float threshold = (uniform01() * 2 - 1);
 
-            immutable neighborIndices = findNeighborsOf(positions, sourcePosition);
-            immutable leftNeighbor = colors[neighborIndices[0]];
-            immutable rightNeighbor = colors[neighborIndices[1]];
+            /*
+                What's going on here?
+                These 3 lines literally say "multiply sourceColor by offset * (threshold - 0.5f)" (0.5f is a magic number)  
+                but ubyte[3] * float is float[3] so we have to convert it back to ubyte[3] with clamping
+            */
+            enum magicOffset = 0.5f;
+            float[3] fuckTypes = sourceColor.rgb[] + offset * (threshold - magicOffset);
+            immutable ubyte[3] colorVector = fuckTypes.toStaticArray!(float, ubyte);
+            immutable newColor = Color(colorVector);
 
-            immutable leftNeighborPosition = projectColor1D(leftNeighbor, leastColor, greatestColor);
-            immutable rightNeighborPosition = projectColor1D(rightNeighbor, leastColor, greatestColor);
-
-            immutable inetpolatedSourcePos =
-                (sourcePosition - leftNeighborPosition)
-                / (rightNeighborPosition - leftNeighborPosition);
-
-            immutable threshold = spreading_ * (uniform01() * 2 - 1);
-            result[x, y] = inetpolatedSourcePos > threshold ? rightNeighbor : leftNeighbor;
+            immutable resultColor = palette.getClosestOnPalette(newColor);
+            result[x, y] = resultColor;
         }
 
         return result;
